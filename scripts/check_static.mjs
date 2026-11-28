@@ -114,6 +114,22 @@ assert.match(liveWorkflow, /same_site/);
 assert.match(liveWorkflow, /test_service_worker\.mjs/);
 assert.match(liveWorkflow, /workflow_run:[\s\S]*?branches:\s*- main/);
 assert.doesNotMatch(liveWorkflow, /Build 12|app\.js\?v=10|sw\.js\?v=12/);
+
+// 公開後検査が参照するマーカーとv番号は、実際のファイル内容と一致させる。
+// 公開後検査はService Worker登録URLとキャッシュ内の資産名を確認する。
+for (const asset of ["sw.js?v=23", 'mosaic.js?v=1', 'partial-motion-mask.js?v=2']) {
+  assert.ok(liveWorkflow.includes(asset), `live-site-check.yml is missing ${asset}`);
+}
+// sw.jsのキャッシュ一覧と公開後検査のマーカーが、実際の資産とずれていないか確認する。
+for (const asset of ['partial-motion-mask.js?v=2', 'partial-motion-render.js?v=2', 'partial-motion-app.js?v=2', 'mosaic.js?v=1', 'preview-page.js?v=3']) {
+  assert.ok(sw.includes(`'./${asset}'`), `sw.js is missing ${asset}`);
+}
+for (const marker of ['mosaicBlockPixels', 'ImageMotionMosaic', 'mosaicSourceFor', 'prepared.mosaicApplied', 'モザイク強度']) {
+  assert.ok(liveWorkflow.includes(marker), `live-site-check.yml is missing marker ${marker}`);
+}
+// 公開後検査で実行するテストが依存するファイルも取得対象へ含める。
+assert.match(liveWorkflow, /scripts\/helpers\/mock_canvas\.mjs/);
+assert.match(liveWorkflow, /scripts\/test_mosaic\.mjs/);
 for (const asset of ['app.css?v=8', 'app-core.js?v=7', 'motion-model.js?v=8', 'mosaic.js?v=1', 'gif-retimer.js?v=1', 'apng-encoder.js?v=2', 'webp-encoder.js?v=2', 'app.js?v=19', 'app-image.js?v=6', 'app-export.js?v=14', 'app-events.js?v=20', 'preview-page.js?v=3', 'preview-page.css?v=1', 'gif-encoder.js?v=5', 'gif-worker.js?v=5']) {
   assert.ok(sw.includes(`'./${asset}'`), `sw.js is missing ${asset}`);
 }
