@@ -41,6 +41,7 @@ async function loadImageFile(file) {
   settings.offsetY = 0;
   lastCommittedSettings = { ...settings };
   saveSettings();
+  resetMosaicImage(image);
   elements.removeImageButton.disabled = false;
   elements.openPreviewButton.disabled = false;
   setPlaying(true);
@@ -57,6 +58,7 @@ function clearImage() {
   lastGeneratedGifSettings = null;
   clearGifPreview();
   clearCurrentPreview();
+  resetMosaicImage(null);
   elements.imageInput.value = '';
   elements.removeImageButton.disabled = true;
   elements.openPreviewButton.disabled = true;
@@ -64,14 +66,42 @@ function clearImage() {
   setStatus('画像を端末の作業領域から外しました。設定値だけが残っています。');
 }
 
+// モザイク設定が有効なら、出力解像度に合わせたモザイクCanvasを作る。
+// 元画像は変更せず、失敗時はnullを返して元画像のまま続行する。
+function prepareMosaicSourceForOutput(width, height) {
+  if (!mosaicApi || !image) return null;
+  if (settings.mosaicMode === 'off' || Number(settings.mosaicStrength) <= 0) return null;
+  const maskInfo = settings.mosaicMode === 'selection' && mosaicMaskProvider
+    ? mosaicMaskProvider()
+    : null;
+  if (settings.mosaicMode === 'selection' && !maskInfo) return null;
+  let controller = null;
+  try {
+    controller = mosaicApi.create({ motionModel });
+    controller.setImage(image, mosaicApi.maxEdgeFor(navigator.deviceMemory));
+    if (controller.width() === 0) return null;
+    const targetLongEdge = Math.min(3072, Math.max(width, height) * 2);
+    const mosaic = controller.renderOutput(settings, maskInfo, targetLongEdge);
+    if (!mosaic) return null;
+    return mosaic;
+  } catch {
+    return null;
+  } finally {
+    if (controller) controller.release();
+  }
+}
+
 function prepareSourceForOutput(targetWidth, targetHeight) {
-  if (!image) return null;
+  if (!image) return { source: null, mosaicApplied: false };
+  const mosaic = prepareMosaicSourceForOutput(targetWidth, targetHeight);
+  // モザイク適用済みのCanvasは、描画時にも再適用しないよう明示して返す。
+  if (mosaic) return { source: mosaic, mosaicApplied: true };
   const originalWidth = image.naturalWidth;
   const originalHeight = image.naturalHeight;
   const originalLongEdge = Math.max(originalWidth, originalHeight);
   const targetLongEdge = Math.max(targetWidth, targetHeight);
   const desiredLongEdge = Math.min(3072, Math.ceil(targetLongEdge * 2 * Math.max(1, settings.zoom / 100)));
-  if (originalLongEdge <= desiredLongEdge) return image;
+  if (originalLongEdge <= desiredLongEdge) return { source: image, mosaicApplied: false };
 
   const scale = desiredLongEdge / originalLongEdge;
   const canvas = document.createElement('canvas');
@@ -81,7 +111,7 @@ function prepareSourceForOutput(targetWidth, targetHeight) {
   resizeContext.imageSmoothingEnabled = true;
   resizeContext.imageSmoothingQuality = 'high';
   resizeContext.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return canvas;
+  return { source: canvas, mosaicApplied: false };
 }
 
 function releaseCanvas(canvas) {
@@ -183,12 +213,14 @@ async function exportStill() {
   canvas.width = estimate.width;
   canvas.height = estimate.height;
   try {
-    prepared = prepareSourceForOutput(estimate.width, estimate.height);
+    const preparedResult = prepareSourceForOutput(estimate.width, estimate.height);
+    prepared = preparedResult.source;
     const exportContext = canvas.getContext('2d', { alpha: true });
     const jpegBackground = settings.stillFormat === 'jpeg' && settings.backgroundMode === 'transparent' ? 'white' : undefined;
     drawFrame(exportContext, estimate.width, estimate.height, (performance.now() - animationStart) / 1000, {
       source: prepared,
       backgroundMode: jpegBackground,
+      mosaicApplied: preparedResult.mosaicApplied,
     });
     elements.progress.value = 70;
     const mime = settings.stillFormat === 'jpeg' ? 'image/jpeg' : `image/${settings.stillFormat}`;
@@ -201,7 +233,7 @@ async function exportStill() {
   } catch (error) {
     setStatus(error instanceof Error ? error.message : '静止画像を保存できませんでした。');
   } finally {
-    if (prepared !== image) releaseCanvas(prepared);
+    if (prepared && prepared !== image) releaseCanvas(prepared);
     releaseCanvas(canvas);
     setExportUi(false);
   }

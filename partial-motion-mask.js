@@ -42,6 +42,7 @@
       featherSize: 4,
       dirty: true,
       selected: false,
+      version: 0,
     };
 
     resetCanvas(state.sample, SAMPLE_EDGE, SAMPLE_EDGE);
@@ -145,6 +146,7 @@
     function finishChange() {
       state.selected = detectSelection();
       state.dirty = true;
+      state.version += 1;
     }
 
     function begin(tool, width, point) {
@@ -237,6 +239,7 @@
       state.activeStroke = null;
       state.selected = false;
       state.dirty = true;
+      state.version += 1;
       return true;
     }
 
@@ -263,6 +266,12 @@
     function setFeather(value) {
       state.featherSize = [0, 4, 8].includes(Number(value)) ? Number(value) : 4;
       state.dirty = true;
+      state.version += 1;
+    }
+
+    // モザイク適用時に、選択範囲のマスクCanvasを参照する。
+    function selectionCanvas() {
+      return state.mask;
     }
 
     function canUndo() {
@@ -285,6 +294,7 @@
 
     return Object.freeze({
       initialize,
+      selectionCanvas,
       begin,
       move,
       end,
@@ -297,6 +307,7 @@
       width: () => state.mask.width,
       height: () => state.mask.height,
       hasSelection: () => state.selected,
+      version: () => state.version,
       canUndo,
       canRedo,
       release,

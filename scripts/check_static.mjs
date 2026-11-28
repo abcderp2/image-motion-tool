@@ -3,7 +3,8 @@ import { readFile, access } from 'node:fs/promises';
 import { constants } from 'node:fs';
 
 const requiredFiles = [
-  'index.html', 'app.css', 'app-core.js', 'motion-model.js', 'gif-retimer.js', 'apng-encoder.js', 'webp-encoder.js', 'app.js', 'app-image.js', 'app-export.js', 'app-events.js', 'gif-encoder.js', 'gif-worker.js',
+  'index.html', 'app.css', 'app-core.js', 'motion-model.js', 'mosaic.js', 'gif-retimer.js', 'apng-encoder.js', 'webp-encoder.js', 'app.js', 'app-image.js', 'app-export.js', 'app-events.js', 'gif-encoder.js', 'gif-worker.js',
+  'scripts/test_mosaic.mjs', 'scripts/helpers/mock_canvas.mjs',
   'sw.js', 'preview-page.js', 'preview-page.css', 'manifest.webmanifest', 'icon.svg', 'robots.txt', 'ai.txt', 'sitemap.xml', 'README.md', 'SECURITY.md', 'MAINTENANCE.md',
   'scripts/test_app_core.mjs', 'scripts/test_motion_model.mjs', 'scripts/test_gif_encoder.mjs', 'scripts/test_gif_retimer.mjs', 'scripts/test_apng_encoder.mjs', 'scripts/test_webp_encoder.mjs', 'scripts/test_gif_disposal.mjs', 'scripts/test_gif_dominant_color.mjs', 'scripts/test_service_worker.mjs',
   '.github/workflows/pages.yml', '.github/workflows/live-site-check.yml',
@@ -14,6 +15,7 @@ const root = new URL('../', import.meta.url);
 const index = await readFile(new URL('index.html', root), 'utf8');
 const appCore = await readFile(new URL('app-core.js', root), 'utf8');
 const motionModel = await readFile(new URL('motion-model.js', root), 'utf8');
+const mosaicScript = await readFile(new URL('mosaic.js', root), 'utf8');
 const gifRetimer = await readFile(new URL('gif-retimer.js', root), 'utf8');
 const apngEncoder = await readFile(new URL('apng-encoder.js', root), 'utf8');
 const webpEncoder = await readFile(new URL('webp-encoder.js', root), 'utf8');
@@ -23,7 +25,7 @@ const appExport = await readFile(new URL('app-export.js', root), 'utf8');
 const appEvents = await readFile(new URL('app-events.js', root), 'utf8');
 const previewPage = await readFile(new URL('preview-page.js', root), 'utf8');
 const previewPageCss = await readFile(new URL('preview-page.css', root), 'utf8');
-const app = [motionModel, gifRetimer, apngEncoder, webpEncoder, appMain, appImage, appExport, appEvents].join('\n');
+const app = [motionModel, mosaicScript, gifRetimer, apngEncoder, webpEncoder, appMain, appImage, appExport, appEvents].join('\n');
 const encoder = await readFile(new URL('gif-encoder.js', root), 'utf8');
 const worker = await readFile(new URL('gif-worker.js', root), 'utf8');
 const sw = await readFile(new URL('sw.js', root), 'utf8');
@@ -55,27 +57,28 @@ assert.doesNotMatch(sw, /cache\.put\(/);
 assert.equal(manifest.start_url, './');
 assert.equal(manifest.scope, './');
 
-assert.match(index, /application-version" content="22"/);
-assert.match(index, /Build 22/);
-assert.match(index, /app-core\.js\?v=6/);
-assert.match(index, /motion-model\.js\?v=7/);
+assert.match(index, /application-version" content="23"/);
+assert.match(index, /Build 23/);
+assert.match(index, /app-core\.js\?v=7/);
+assert.match(index, /motion-model\.js\?v=8/);
+assert.match(index, /mosaic\.js\?v=1/);
 assert.match(index, /gif-retimer\.js\?v=1/);
 assert.match(index, /apng-encoder\.js\?v=2/);
 assert.match(index, /webp-encoder\.js\?v=2/);
-assert.match(index, /app\.js\?v=18/);
+assert.match(index, /app\.js\?v=19/);
 assert.match(index, /gif-encoder\.js\?v=5/);
-assert.match(index, /app-image\.js\?v=5/);
-assert.match(index, /app-export\.js\?v=13/);
-assert.match(index, /app-events\.js\?v=19/);
+assert.match(index, /app-image\.js\?v=6/);
+assert.match(index, /app-export\.js\?v=14/);
+assert.match(index, /app-events\.js\?v=20/);
 assert.match(appExport, /gif-worker\.js\?v=5/);
 assert.match(appExport, /ImageMotionApng/);
 assert.match(appExport, /APNGの出力検査に失敗しました/);
 assert.match(appExport, /ダウンロード後も静止画として表示されます/);
 assert.match(appExport, /ImageMotionWebp/);
-assert.match(appEvents, /sw\.js\?v=22/);
+assert.match(appEvents, /sw\.js\?v=23/);
 assert.match(appEvents, /updateViaCache: 'none'/);
 assert.match(worker, /gif-encoder\.js\?v=5/);
-assert.match(sw, /image-motion-tool-v22/);
+assert.match(sw, /image-motion-tool-v23/);
 assert.match(pagesWorkflow, /persist-credentials: false/);
 assert.match(
   pagesWorkflow,
@@ -92,7 +95,7 @@ assert.match(encoder, /transparent \? 0x09 : 0x04/);
 assert.match(encoder, /colors\.length - 1/);
 assert.match(encoder, /palette box must contain colors/);
 assert.doesNotMatch(appExport, /dither: 'error-diffusion'/);
-assert.match(index, /app\.css\?v=6/);
+assert.match(index, /app\.css\?v=8/);
 assert.match(index, /id="apngCompatibilityHelp"/);
 assert.match(index, /アニメーションWebPはCanvasのWebP出力/);
 assert.match(index, /動かない場合もファイル破損とは限りません/);
@@ -111,7 +114,7 @@ assert.match(liveWorkflow, /same_site/);
 assert.match(liveWorkflow, /test_service_worker\.mjs/);
 assert.match(liveWorkflow, /workflow_run:[\s\S]*?branches:\s*- main/);
 assert.doesNotMatch(liveWorkflow, /Build 12|app\.js\?v=10|sw\.js\?v=12/);
-for (const asset of ['app.css?v=6', 'app-core.js?v=6', 'motion-model.js?v=7', 'gif-retimer.js?v=1', 'apng-encoder.js?v=2', 'webp-encoder.js?v=2', 'app.js?v=18', 'app-image.js?v=5', 'app-export.js?v=13', 'app-events.js?v=19', 'preview-page.js?v=2', 'preview-page.css?v=1', 'gif-encoder.js?v=5', 'gif-worker.js?v=5']) {
+for (const asset of ['app.css?v=8', 'app-core.js?v=7', 'motion-model.js?v=8', 'mosaic.js?v=1', 'gif-retimer.js?v=1', 'apng-encoder.js?v=2', 'webp-encoder.js?v=2', 'app.js?v=19', 'app-image.js?v=6', 'app-export.js?v=14', 'app-events.js?v=20', 'preview-page.js?v=3', 'preview-page.css?v=1', 'gif-encoder.js?v=5', 'gif-worker.js?v=5']) {
   assert.ok(sw.includes(`'./${asset}'`), `sw.js is missing ${asset}`);
 }
 
@@ -166,7 +169,7 @@ assert.match(appMain, /function updatePresetUi\(\)/);
 assert.match(appMain, /item\.setAttribute\('aria-pressed', String\(isCurrent\)\)/);
 assert.match(appMain, /createCenteredPreviewUrls/);
 assert.match(appMain, /function createLivePreviewUrl\(sourceUrl\)/);
-assert.match(appMain, /preview-page\.js\?v=2/);
+assert.match(appMain, /preview-page\.js\?v=3/);
 assert.match(appMain, /preview-page\.css\?v=1/);
 assert.match(appMain, /data-source="\$\{safeSourceUrl\}"/);
 assert.match(appMain, /data-settings="\$\{safeSerializedSettings\}"/);
@@ -228,6 +231,40 @@ assert.match(motionModel, /case 'sway':[\s\S]*pivotY = 0\.96/);
 assert.match(motionModel, /case 'breathe':[\s\S]*scaleY = 1 \+ riseAndReturn/);
 assert.match(motionModel, /case 'pendulum':[\s\S]*pivotY = 0\.04/);
 assert.match(motionModel, /case 'squash':[\s\S]*pivotY = 0\.92/);
+assert.match(motionModel, /mosaicBlockPixels/);
+assert.match(motionModel, /mosaicStrengthFactor/);
+
+// モザイク機能は外部依存を持たず、危険なDOM APIも使わない。
+assert.doesNotMatch(mosaicScript, /innerHTML\s*=|eval\s*\(|new Function\s*\(|XMLHttpRequest|fetch\s*\(/);
+assert.doesNotMatch(mosaicScript, /https?:\/\//);
+assert.match(mosaicScript, /function create\(/);
+assert.match(mosaicScript, /mosaicInPlace/);
+assert.match(mosaicScript, /renderOutput/);
+assert.match(mosaicScript, /destination-in/);
+assert.match(mosaicScript, /MAX_PIXELS/);
+assert.match(mosaicScript, /maxEdgeFor/);
+assert.match(index, /id="mosaicMode"/);
+assert.match(index, /id="mosaicBlock"/);
+assert.match(index, /id="mosaicStrength"/);
+assert.match(index, /id="mosaicStrengthValue"/);
+assert.match(index, /value="off">かけない/);
+assert.match(index, /value="full">画像全体/);
+assert.match(index, /value="selection">選んだ範囲/);
+assert.match(index, /8px 細かい|16px 標準|32px 強い/);
+assert.doesNotMatch(index, /モザイク[^。<]*外部/);
+assert.match(appCore, /mosaicMode/);
+assert.match(appCore, /mosaicBlock/);
+assert.match(appCore, /mosaicStrength/);
+assert.match(appMain, /mosaicSourceFor/);
+assert.match(appMain, /mosaicApplied/);
+assert.match(appMain, /releaseMosaicController/);
+assert.match(appImage, /prepareMosaicSourceForOutput/);
+assert.match(appImage, /resetMosaicImage/);
+assert.match(appExport, /mosaicApplied/);
+assert.match(appMain, /mosaicMaskProvider/);
+assert.match(appMain, /mosaicLogicalSizes/);
+assert.match(previewPage, /mosaicApi/);
+assert.match(previewPage, /prepareMosaic/);
 
 const htmlIds = new Set([...index.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]));
 for (const match of app.matchAll(/querySelector\('#([^']+)'\)/g)) {

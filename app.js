@@ -7,6 +7,7 @@ if (window.top !== window.self) {
 
 const core = window.ImageMotionCore;
 const motionModel = window.ImageMotionModel;
+const mosaicApi = window.ImageMotionMosaic;
 const gifApi = window.ImageMotionGif;
 const gifRetimer = window.ImageMotionGifRetimer;
 if (!core || !motionModel || !gifApi || !gifRetimer) throw new Error('必要な処理ファイルを読み込めませんでした。');
@@ -64,12 +65,16 @@ const elements = {
   backgroundColor: document.querySelector('#backgroundColor'),
   stillQuality: document.querySelector('#stillQuality'),
   stillFormat: document.querySelector('#stillFormat'),
+  mosaicMode: document.querySelector('#mosaicMode'),
+  mosaicBlock: document.querySelector('#mosaicBlock'),
+  mosaicStrength: document.querySelector('#mosaicStrength'),
 };
 
 const controlIds = [
   'amplitude', 'speed', 'rotation', 'pulse', 'zoom', 'reverse', 'loopCycles',
   'canvasRatio', 'animationFormat', 'gifSize', 'duration', 'fps', 'gifQuality', 'webpQuality', 'stillSize', 'stillFormat',
   'stillQuality', 'backgroundMode', 'backgroundColor',
+  'mosaicMode', 'mosaicBlock', 'mosaicStrength',
 ];
 for (const id of controlIds) elements[id] = document.querySelector(`#${id}`);
 
@@ -81,6 +86,7 @@ const outputs = {
   zoom: document.querySelector('#zoomValue'),
   stillQuality: document.querySelector('#stillQualityValue'),
   webpQuality: document.querySelector('#webpQualityValue'),
+  mosaicStrength: document.querySelector('#mosaicStrengthValue'),
 };
 
 const presetItems = [...elements.presetList.querySelectorAll('.preset-option')];
@@ -110,6 +116,7 @@ let exportCancelled = false;
 let exporting = false;
 let activeWorker = null;
 let activeWorkerReject = null;
+let mosaicController = null;
 const undoStack = [];
 const redoStack = [];
 const supportsWebp = detectWebpSupport();
@@ -231,9 +238,10 @@ function createLivePreviewUrl(sourceUrl) {
     <canvas id="previewCanvas" data-source="${safeSourceUrl}" data-settings="${safeSerializedSettings}" aria-label="現在の動くプレビュー"></canvas>
     <p id="previewMessage" class="preview-message" hidden></p>
   </main>
-  <script src="${escapeHtmlAttribute(new URL('app-core.js?v=6', window.location.href).href)}" defer></script>
-  <script src="${escapeHtmlAttribute(new URL('motion-model.js?v=7', window.location.href).href)}" defer></script>
-  <script src="${escapeHtmlAttribute(new URL('preview-page.js?v=2', window.location.href).href)}" defer></script>
+  <script src="${escapeHtmlAttribute(new URL('app-core.js?v=7', window.location.href).href)}" defer></script>
+  <script src="${escapeHtmlAttribute(new URL('motion-model.js?v=8', window.location.href).href)}" defer></script>
+  <script src="${escapeHtmlAttribute(new URL('mosaic.js?v=1', window.location.href).href)}" defer></script>
+  <script src="${escapeHtmlAttribute(new URL('preview-page.js?v=3', window.location.href).href)}" defer></script>
 </body>
 </html>`], { type: 'text/html' }));
   return { pageObjectUrl, previewUrl: pageObjectUrl };
@@ -364,6 +372,7 @@ function updateOutputs() {
   outputs.zoom.value = `${Math.round(settings.zoom)} %`;
   outputs.stillQuality.value = `${Math.round(settings.stillQuality * 100)} %`;
   outputs.webpQuality.value = `${Math.round(settings.webpQuality * 100)} %`;
+  outputs.mosaicStrength.value = `${Math.round(settings.mosaicStrength)} %`;
 }
 
 function updateAnimationFormatUi() {
@@ -466,7 +475,76 @@ function backgroundColor(overrideMode) {
   }
 }
 
+// 画像全体モザイクの作業Canvasを1組だけ保持する。画像変更時に作り直す。
+function ensureMosaicController() {
+  if (!mosaicApi) return null;
+  if (!mosaicController) {
+    try {
+      mosaicController = mosaicApi.create({ motionModel });
+    } catch {
+      mosaicController = null;
+    }
+  }
+  return mosaicController;
+}
+
+function releaseMosaicController() {
+  if (mosaicController) mosaicController.release();
+  mosaicController = null;
+}
+
+function resetMosaicImage(source) {
+  const controller = ensureMosaicController();
+  if (!controller) return;
+  try {
+    controller.setImage(source || null, mosaicApi.maxEdgeFor(navigator.deviceMemory));
+  } catch {
+    releaseMosaicController();
+  }
+}
+
+// 選択範囲モザイクのマスク。部分モーションが読み込まれた時だけ参照する。
+let mosaicMaskProvider = null;
+
+// モザイクCanvasはメモリ節約のため元画像より小さい。描画位置の計算には
+// 元画像の寸法を使い続けるため、論理寸法をCanvasへ対応づけて保持する。
+const mosaicLogicalSizes = new WeakMap();
+
+function rememberMosaicLogicalSize(canvasSource, width, height) {
+  if (!canvasSource || typeof canvasSource !== 'object') return;
+  mosaicLogicalSizes.set(canvasSource, { width, height });
+}
+
+function setMosaicMaskProvider(provider) {
+  mosaicMaskProvider = typeof provider === 'function' ? provider : null;
+}
+
+// drawFrameの描画元を、現在のモザイク設定に応じて差し替える。
+// 事前にモザイク済みの画像を渡す保存処理では mosaicApplied を指定して二重適用を避ける。
+function mosaicSourceFor(frameOptions, source) {
+  if (!source || !mosaicApi) return source;
+  if (frameOptions && frameOptions.mosaicApplied) return source;
+  if (settings.mosaicMode === 'off' || Number(settings.mosaicStrength) <= 0) return source;
+  const controller = ensureMosaicController();
+  if (!controller) return source;
+  const maskInfo = settings.mosaicMode === 'selection' && mosaicMaskProvider
+    ? mosaicMaskProvider()
+    : null;
+  if (settings.mosaicMode === 'selection' && !maskInfo) return source;
+  try {
+    const mosaic = controller.source(settings, maskInfo);
+    if (!mosaic) return source;
+    const size = sourceDimensions(source);
+    rememberMosaicLogicalSize(mosaic, size.width, size.height);
+    return mosaic;
+  } catch {
+    return source;
+  }
+}
+
 function sourceDimensions(source) {
+  const logical = source && mosaicLogicalSizes.get(source);
+  if (logical) return { width: logical.width, height: logical.height };
   return {
     width: source.naturalWidth || source.width,
     height: source.naturalHeight || source.height,
@@ -481,7 +559,8 @@ function drawFrame(targetContext, width, height, seconds, options = {}) {
     targetContext.fillRect(0, 0, width, height);
   }
 
-  const source = options.source || image;
+  const originalSource = options.source || image;
+  const source = mosaicSourceFor(options, originalSource);
   if (!source) {
     targetContext.save();
     targetContext.fillStyle = '#526174';
@@ -545,6 +624,11 @@ function openCurrentPreviewInNewTab() {
     return;
   }
   if (exporting) return;
+  // 選択範囲モザイクはマスクを別タブへ渡さない方針のため、画面内で確認してもらう。
+  if (settings.mosaicMode === 'selection') {
+    setStatus('選択範囲モザイクは画面内プレビュー、または保存後の別タブ表示で確認してください。');
+    return;
+  }
 
   const previewWindow = window.open('about:blank', '_blank');
   if (!previewWindow) {

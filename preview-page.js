@@ -3,6 +3,7 @@
 (function startPreviewPage() {
   const core = window.ImageMotionCore;
   const motionModel = window.ImageMotionModel;
+  const mosaicApi = window.ImageMotionMosaic;
   const canvas = document.querySelector('#previewCanvas');
   const message = document.querySelector('#previewMessage');
 
@@ -44,6 +45,28 @@
   source.decoding = 'async';
   let animationStart = performance.now();
   let animationFrame = 0;
+  let mosaicSource = null;
+  let mosaicController = null;
+
+  // 全体モザイクは別タブでも同じ結果になるよう、同じmosaic.jsで作る。
+  function prepareMosaic() {
+    if (!mosaicApi) return;
+    if (settings.mosaicMode !== 'full' || Number(settings.mosaicStrength) <= 0) return;
+    try {
+      mosaicController = mosaicApi.create({ motionModel });
+      mosaicController.setImage(source, mosaicApi.maxEdgeFor(navigator.deviceMemory));
+      mosaicSource = mosaicController.source(settings) || null;
+    } catch {
+      mosaicSource = null;
+      releaseMosaic();
+    }
+  }
+
+  function releaseMosaic() {
+    if (mosaicController) mosaicController.release();
+    mosaicController = null;
+    mosaicSource = null;
+  }
 
   function backgroundColor() {
     switch (settings.backgroundMode) {
@@ -63,6 +86,7 @@
   }
 
   function drawFrame(seconds) {
+    const visible = mosaicSource || source;
     const width = canvas.width;
     const height = canvas.height;
     context.clearRect(0, 0, width, height);
@@ -93,7 +117,7 @@
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = 'high';
     context.drawImage(
-      source,
+      visible,
       -motion.pivotX * drawWidth,
       -motion.pivotY * drawHeight,
       drawWidth,
@@ -125,6 +149,7 @@
   }
 
   function start() {
+    prepareMosaic();
     resizeCanvas();
     animationStart = performance.now();
     scheduleRender();
@@ -140,5 +165,8 @@
       scheduleRender();
     }
   });
-  window.addEventListener('pagehide', () => cancelAnimationFrame(animationFrame), { once: true });
+  window.addEventListener('pagehide', () => {
+    cancelAnimationFrame(animationFrame);
+    releaseMosaic();
+  }, { once: true });
 }());

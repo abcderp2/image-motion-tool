@@ -33,6 +33,7 @@ jobs:
         run: |
           node --check app-core.js
           node --check motion-model.js
+          node --check mosaic.js
           node --check partial-motion-mask.js
           node --check partial-motion-render.js
           node --check partial-motion-app.js
@@ -48,6 +49,7 @@ jobs:
           node --check sw.js
           node scripts/test_app_core.mjs
           node scripts/test_motion_model.mjs
+          node scripts/test_mosaic.mjs
           node scripts/test_partial_motion.mjs
           node --max-old-space-size=64 scripts/test_gif_encoder.mjs
           node scripts/test_gif_retimer.mjs

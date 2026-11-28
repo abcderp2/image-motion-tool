@@ -21,7 +21,7 @@ async function buildGifPalette(canvas, exportContext, prepared, estimate, qualit
   const histogram = gifApi.createColorHistogram();
   for (let index = 0; index < estimate.frames; index += 1) {
     ensureNotCancelled();
-    drawFrame(exportContext, estimate.width, estimate.height, index / settings.fps, { source: prepared, forExport: true });
+    drawFrame(exportContext, estimate.width, estimate.height, index / settings.fps, { source: prepared.source, forExport: true, mosaicApplied: prepared.mosaicApplied });
     const rgba = exportContext.getImageData(0, 0, estimate.width, estimate.height).data;
     gifApi.addRgbaToHistogram(histogram, rgba, {
       transparent: settings.backgroundMode === 'transparent',
@@ -47,7 +47,7 @@ async function buildIndexedFrames(exportContext, prepared, estimate, palette, qu
   const lookup = gifApi.createPaletteLookup(palette, { transparent });
   for (let index = 0; index < estimate.frames; index += 1) {
     ensureNotCancelled();
-    drawFrame(exportContext, estimate.width, estimate.height, index / settings.fps, { source: prepared, forExport: true });
+    drawFrame(exportContext, estimate.width, estimate.height, index / settings.fps, { source: prepared.source, forExport: true, mosaicApplied: prepared.mosaicApplied });
     const rgba = exportContext.getImageData(0, 0, estimate.width, estimate.height).data;
     frames.push(gifApi.rgbaToIndexed(rgba, {
       transparent,
@@ -68,7 +68,7 @@ async function buildPngFrames(canvas, exportContext, prepared, estimate) {
   const frames = [];
   for (let index = 0; index < estimate.frames; index += 1) {
     ensureNotCancelled();
-    drawFrame(exportContext, estimate.width, estimate.height, index / settings.fps, { source: prepared, forExport: true });
+    drawFrame(exportContext, estimate.width, estimate.height, index / settings.fps, { source: prepared.source, forExport: true, mosaicApplied: prepared.mosaicApplied });
     const blob = await canvasToBlob(canvas, 'image/png');
     const bytes = new Uint8Array(await blob.arrayBuffer());
     const info = window.ImageMotionApng.inspectPng(bytes, { maxDimension: core.LIMITS.maxDimension });
@@ -88,7 +88,7 @@ async function buildWebpFrames(canvas, exportContext, prepared, estimate) {
   const frames = [];
   for (let index = 0; index < estimate.frames; index += 1) {
     ensureNotCancelled();
-    drawFrame(exportContext, estimate.width, estimate.height, index / settings.fps, { source: prepared, forExport: true });
+    drawFrame(exportContext, estimate.width, estimate.height, index / settings.fps, { source: prepared.source, forExport: true, mosaicApplied: prepared.mosaicApplied });
     const blob = await canvasToBlob(canvas, 'image/webp', settings.webpQuality);
     const bytes = new Uint8Array(await blob.arrayBuffer());
     const info = window.ImageMotionWebp.inspectWebpFrame(bytes, { maxDimension: core.LIMITS.maxDimension });
@@ -231,7 +231,7 @@ async function exportApng() {
     else setStatus(error instanceof Error ? error.message : 'APNGを生成できませんでした。');
   } finally {
     frames = null;
-    if (prepared !== image) releaseCanvas(prepared);
+    if (prepared && prepared.source !== image) releaseCanvas(prepared.source);
     releaseCanvas(canvas);
     setExportUi(false);
   }
@@ -305,7 +305,7 @@ async function exportAnimatedWebp() {
     else setStatus(error instanceof Error ? error.message : 'アニメーションWebPを生成できませんでした。');
   } finally {
     frames = null;
-    if (prepared !== image) releaseCanvas(prepared);
+    if (prepared && prepared.source !== image) releaseCanvas(prepared.source);
     releaseCanvas(canvas);
     setExportUi(false);
   }
@@ -362,7 +362,7 @@ async function exportGif() {
   } finally {
     activeWorker = null;
     activeWorkerReject = null;
-    if (prepared !== image) releaseCanvas(prepared);
+    if (prepared && prepared.source !== image) releaseCanvas(prepared.source);
     releaseCanvas(canvas);
     setExportUi(false);
   }

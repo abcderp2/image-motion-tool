@@ -8,7 +8,7 @@
   <meta name="description" content="画像を端末内だけで動かし、GIF、APNG、アニメーションWebP、PNG、JPEG、WebPへ保存できる無料ツールです。">
   <meta name="theme-color" content="#f6f8fc">
   <meta name="color-scheme" content="light">
-  <meta name="application-version" content="22">
+  <meta name="application-version" content="23">
   <link rel="canonical" href="https://abcderp2.github.io/image-motion-tool/">
   <meta property="og:title" content="画像モーションツール">
   <meta property="og:description" content="画像を端末内だけで動かし、GIF、APNG、アニメーションWebP、PNG、JPEG、WebPへ保存できる無料ツールです。">
@@ -16,18 +16,19 @@
   <meta property="og:type" content="website">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="app.css?v=6">
+  <link rel="stylesheet" href="app.css?v=8">
   <title>画像モーションツール</title>
-  <script src="app-core.js?v=6" defer></script>
-  <script src="motion-model.js?v=7" defer></script>
+  <script src="app-core.js?v=7" defer></script>
+  <script src="motion-model.js?v=8" defer></script>
+  <script src="mosaic.js?v=1" defer></script>
   <script src="gif-encoder.js?v=5" defer></script>
   <script src="gif-retimer.js?v=1" defer></script>
   <script src="apng-encoder.js?v=2" defer></script>
   <script src="webp-encoder.js?v=2" defer></script>
-  <script src="app.js?v=18" defer></script>
-  <script src="app-image.js?v=5" defer></script>
-  <script src="app-export.js?v=13" defer></script>
-  <script src="app-events.js?v=19" defer></script>
+  <script src="app.js?v=19" defer></script>
+  <script src="app-image.js?v=6" defer></script>
+  <script src="app-export.js?v=14" defer></script>
+  <script src="app-events.js?v=20" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">操作画面へ移動</a>
@@ -100,6 +101,15 @@
           <label class="control" for="pulse"><span>伸縮量 <output id="pulseValue" for="pulse"></output></span><input id="pulse" type="range" min="0" max="16" step="1"></label>
           <label class="control control-wide" for="zoom"><span>画像サイズ <output id="zoomValue" for="zoom"></output></span><input id="zoom" type="range" min="40" max="180" step="1"></label>
           <label class="control" for="loopCycles"><span>アニメーション内の動作回数</span><select id="loopCycles"><option value="1">1回</option><option value="2">2回</option><option value="3">3回</option><option value="4">4回</option></select></label>
+          <div class="control control-wide mosaic-control">
+            <span>モザイク</span>
+            <div class="control-grid compact-grid mosaic-grid">
+              <label class="control" for="mosaicMode"><span>適用範囲</span><select id="mosaicMode"><option value="off">かけない</option><option value="full">画像全体</option><option value="selection">選んだ範囲</option></select></label>
+              <label class="control" for="mosaicBlock"><span>ブロック</span><select id="mosaicBlock"><option value="8">8px 細かい</option><option value="16">16px 標準</option><option value="32">32px 強い</option></select></label>
+              <label class="control control-wide" for="mosaicStrength"><span>モザイク強度 <output id="mosaicStrengthValue" for="mosaicStrength"></output></span><input id="mosaicStrength" type="range" min="0" max="100" step="1"></label>
+            </div>
+            <p class="help-text">「選んだ範囲」は部分モーションの塗った範囲へモザイクを掛けます。範囲は「動かす範囲」欄のブラシで選びます。モザイクを掛けた画像にも、そのまま全体・部分の動きを付けられます。モザイクは書き出しにも反映されます。</p>
+          </div>
         </div>
         <p class="help-text">動きの速さはプレビューとアニメーションの再生速度に反映されます。「左右に傾く」は足元を、「振り子」は画像上部を支点にします。「呼吸」は足元を保ったまま縦横に伸縮し、「ゆっくり拡大」は等倍から拡大して元に戻ります。「弾む伸縮」は足元寄りを支点に横に広がり、縦に縮みながら少し沈んで元に戻ります。</p>
         <details class="advanced-settings">
@@ -192,7 +202,7 @@
     </section>
   </main>
 
-  <footer class="site-footer"><div class="page-width"><p>画像モーションツール Build 22</p><p>外部送信なし、外部ライブラリなし、追加課金なし</p><p>検索エンジンやAIによる公開ページの訪問、利用者の指示による取得、要約、引用を歓迎します。<a href="ai.txt">AI向け公開方針</a></p></div></footer>
+  <footer class="site-footer"><div class="page-width"><p>画像モーションツール Build 23</p><p>外部送信なし、外部ライブラリなし、追加課金なし</p><p>検索エンジンやAIによる公開ページの訪問、利用者の指示による取得、要約、引用を歓迎します。<a href="ai.txt">AI向け公開方針</a></p></div></footer>
   <noscript><p class="noscript-message">このツールを使うにはJavaScriptを有効にしてください。</p></noscript>
 </body>
 </html>
