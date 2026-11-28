@@ -390,6 +390,21 @@ canvas:active {
   margin-bottom: 1rem;
 }
 
+.mosaic-control {
+  gap: 0.5rem;
+}
+
+.mosaic-control > span {
+  font-weight: 700;
+}
+
+.mosaic-grid {
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
 select,
 input[type="color"] {
   width: 100%;
@@ -597,6 +612,10 @@ progress {
 
   .control-wide {
     grid-column: auto;
+  }
+
+  .mosaic-grid {
+    padding: 0.55rem;
   }
 
   .button-row {

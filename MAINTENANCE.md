@@ -30,7 +30,8 @@ AIへ依頼する場合も、複数の無関係な修正を一度に渡しませ
 - index.html 画面、Build番号、実行ファイル参照、CSP
 - app.css レスポンシブ表示、タッチ対象、フォーカス表示
 - app-core.js 設定、入力検査、処理量、メモリ上限
-- motion-model.js 動き、支点、周期
+- motion-model.js 動き、支点、周期、モザイクのブロック換算
+- mosaic.js モザイクの画素処理、作業Canvas、選択範囲の切り抜き
 - app.js 状態、履歴、描画、別タブプレビュー
 - app-image.js 画像検査、読込、静止画像保存
 - app-export.js GIF、APNG、アニメーションWebP、GIF速度変更
@@ -143,6 +144,20 @@ Build番号やv番号だけを先に変更しません。参照先のファイ�
 
 scripts/test_service_worker.mjsで、他サイトのキャッシュを削除しないこと、クエリ付きURLがオフライン復帰すること、無関係なURLを処理しないことを確認します。
 
+## モザイクの変更
+
+モザイクは端末内のCanvas画素処理だけで実装します。次の方針を維持します。
+
+- 元画像と選択マスクを変更せず、別Canvasへ結果を作る
+- 作業Canvasは長辺1024px、合計786432画素を上限とし、低メモリ端末では長辺640pxへ下げる
+- 出力先と同じ寸法のCanvasを増やさず、縮小した作業Canvasを引き伸ばす
+- ブロックサイズは8、16、32pxだけを許可する
+- モザイク強度は0から100へ制限し、範囲外を丸める
+- 設定JSONとlocalStorageへ保存するのは設定値だけにし、画素やマスクを含めない
+- 失敗時は例外を画面外へ出さず、元画像の表示を続ける
+
+モザイクの画素処理を変える場合はscripts/test_mosaic.mjsの平均値、入力の非破壊、グリッド計算を同じ変更で更新します。
+
 ## 画面表示の確認
 
 表示変更は次の幅で確認します。
@@ -174,6 +189,7 @@ scripts/test_service_worker.mjsで、他サイトのキャッシュを削除し�
 ```bash
 node --check app-core.js
 node --check motion-model.js
+node --check mosaic.js
 node --check gif-retimer.js
 node --check apng-encoder.js
 node --check webp-encoder.js

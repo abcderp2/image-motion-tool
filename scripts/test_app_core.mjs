@@ -52,6 +52,34 @@ assert.equal(core.sanitizeSettings({ animationFormat: 'webp', webpQuality: 0.98 
 assert.equal(core.sanitizeSettings({ webpQuality: 2 }).webpQuality, 1);
 assert.equal(core.sanitizeSettings({ animationFormat: 'webm' }).animationFormat, 'gif');
 
+// モザイク設定は許可値だけを受け入れ、範囲外は安全な既定値へ戻す。
+assert.equal(core.sanitizeSettings({}).mosaicMode, 'off');
+assert.equal(core.sanitizeSettings({}).mosaicBlock, 16);
+assert.equal(core.sanitizeSettings({}).mosaicStrength, 50);
+assert.equal(core.sanitizeSettings({ mosaicMode: 'full' }).mosaicMode, 'full');
+assert.equal(core.sanitizeSettings({ mosaicMode: 'selection' }).mosaicMode, 'selection');
+assert.equal(core.sanitizeSettings({ mosaicMode: 'image' }).mosaicMode, 'off');
+assert.equal(core.sanitizeSettings({ mosaicMode: '<script>' }).mosaicMode, 'off');
+assert.equal(core.sanitizeSettings({ mosaicBlock: 8 }).mosaicBlock, 8);
+assert.equal(core.sanitizeSettings({ mosaicBlock: 32 }).mosaicBlock, 32);
+assert.equal(core.sanitizeSettings({ mosaicBlock: 24 }).mosaicBlock, 16);
+assert.equal(core.sanitizeSettings({ mosaicBlock: '16' }).mosaicBlock, 16);
+assert.equal(core.sanitizeSettings({ mosaicStrength: 0 }).mosaicStrength, 0);
+assert.equal(core.sanitizeSettings({ mosaicStrength: 100 }).mosaicStrength, 100);
+assert.equal(core.sanitizeSettings({ mosaicStrength: 140 }).mosaicStrength, 100);
+assert.equal(core.sanitizeSettings({ mosaicStrength: -20 }).mosaicStrength, 0);
+assert.equal(core.sanitizeSettings({ mosaicStrength: 42.7 }).mosaicStrength, 43);
+assert.equal(core.sanitizeSettings({ mosaicStrength: Number.NaN }).mosaicStrength, 50);
+assert.equal(core.sanitizeSettings({ mosaicStrength: Infinity }).mosaicStrength, 50);
+// バージョン2の既存設定はモザイク既定値を補う。
+const migratedV2 = core.sanitizeSettings({ settingsVersion: 2, preset: 'float' });
+assert.equal(migratedV2.mosaicMode, 'off');
+assert.equal(migratedV2.mosaicStrength, 50);
+// モザイク設定は比較と保存の対象になる。
+assert.equal(core.settingsEqual({ mosaicMode: 'full' }, { mosaicMode: 'full', mosaicStrength: 50, mosaicBlock: 16 }), true);
+assert.equal(core.settingsEqual({ mosaicMode: 'full' }, { mosaicMode: 'off' }), false);
+assert.equal(core.settingsEqual({ mosaicStrength: 80 }, { mosaicStrength: 20 }), false);
+
 const hostile = core.sanitizeSettings({
   preset: '<script>',
   zoom: Number.POSITIVE_INFINITY,

@@ -198,6 +198,21 @@
     return { x: unitX, y: unitY, geometry };
   }
 
+  const MOSAIC_BLOCK_SIZES = Object.freeze([8, 16, 32]);
+  const MOSAIC_REFERENCE_EDGE = 360;
+
+  function mosaicBlockPixels(longEdge, baseBlock, referenceEdge = MOSAIC_REFERENCE_EDGE) {
+    const base = MOSAIC_BLOCK_SIZES.includes(Number(baseBlock)) ? Number(baseBlock) : 16;
+    const edge = positiveNumber(longEdge, MOSAIC_REFERENCE_EDGE);
+    const reference = positiveNumber(referenceEdge, MOSAIC_REFERENCE_EDGE);
+    return Math.max(2, Math.round(base * edge / reference));
+  }
+
+  // モザイク強度0は未適用、1は完全なモザイクとして扱う。
+  function mosaicStrengthFactor(strength) {
+    return Math.min(1, Math.max(0, finiteNumber(strength, 100) / 100));
+  }
+
   function maskDimensions(sourceWidth, sourceHeight, maxLongEdge = 1024, maxPixels = 786432) {
     const width = positiveNumber(sourceWidth, 1);
     const height = positiveNumber(sourceHeight, 1);
@@ -219,6 +234,10 @@
     frameGeometry,
     sourcePointAt,
     maskDimensions,
+    mosaicBlockPixels,
+    mosaicStrengthFactor,
+    MOSAIC_BLOCK_SIZES,
+    MOSAIC_REFERENCE_EDGE,
   });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   globalScope.ImageMotionModel = api;

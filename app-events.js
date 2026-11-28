@@ -1,9 +1,9 @@
 'use strict';
 
 const PARTIAL_MOTION_SCRIPTS = Object.freeze([
-  'partial-motion-mask.js?v=1',
-  'partial-motion-render.js?v=1',
-  'partial-motion-app.js?v=1',
+  'partial-motion-mask.js?v=2',
+  'partial-motion-render.js?v=2',
+  'partial-motion-app.js?v=2',
 ]);
 
 function loadLocalScript(source) {
@@ -39,6 +39,7 @@ function fallbackPartialMotion() {
     updateUi: () => undefined,
     isEditing: () => false,
     isPartial: () => false,
+    mosaicMaskInfo: () => null,
     release: () => undefined,
   });
 }
@@ -52,6 +53,7 @@ async function createPartialMotion() {
       originalDrawFrame: drawFrame,
       backgroundColor,
       sourceDimensions,
+      getMosaicSource: (source) => mosaicSourceFor({}, source),
       getImage: () => image,
       getSettings: () => settings,
       getPlaying: () => playing,
@@ -62,6 +64,9 @@ async function createPartialMotion() {
       drawPreviewNow,
     });
     drawFrame = controller.drawFrame;
+    if (typeof setMosaicMaskProvider === 'function') {
+      setMosaicMaskProvider(() => controller.mosaicMaskInfo());
+    }
     return controller;
   } catch (error) {
     setStatus(`部分モーションを準備できませんでした。画像全体の機能は利用できます。${error instanceof Error ? ` ${error.message}` : ''}`);
@@ -287,13 +292,14 @@ async function initializeAppEvents() {
     clearRetimedGifPreview();
     clearCurrentPreview();
     partialMotion.release();
+    releaseMosaicController();
     if (activeWorker) activeWorker.terminate();
   });
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', async () => {
       try {
-        const registration = await navigator.serviceWorker.register('sw.js?v=22', {
+        const registration = await navigator.serviceWorker.register('sw.js?v=23', {
           scope: './',
           updateViaCache: 'none',
         });

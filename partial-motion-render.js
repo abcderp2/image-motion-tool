@@ -26,6 +26,12 @@
       return options.getImage();
     }
 
+    // モザイク適用後の描画元を受け取る。未指定なら元画像をそのまま使う。
+    function renderSource(value) {
+      if (typeof options.getMosaicSource !== 'function') return value;
+      return options.getMosaicSource(value) || value;
+    }
+
     function settings() {
       return options.getSettings();
     }
@@ -46,6 +52,7 @@
     }
 
     function drawStatic(targetContext, imageSource, width, height) {
+      const visibleSource = renderSource(imageSource);
       const size = dimensions(imageSource);
       const geometry = model.staticGeometry(
         settings(),
@@ -60,7 +67,7 @@
       targetContext.imageSmoothingEnabled = true;
       targetContext.imageSmoothingQuality = 'high';
       targetContext.drawImage(
-        imageSource,
+        visibleSource,
         -geometry.drawWidth / 2,
         -geometry.drawHeight / 2,
         geometry.drawWidth,
@@ -164,10 +171,13 @@
         context.setTransform(1, 0, 0, 1, 0, 0);
         context.globalCompositeOperation = 'source-over';
         context.clearRect(0, 0, width, height);
+        // 描画元はここでモザイク適用済みのため、drawFrame側での再適用を止める。
+        const visibleSource = renderSource(imageSource);
         originalDrawFrame(context, width, height, seconds, {
           ...frameOptions,
-          source: imageSource,
+          source: visibleSource,
           backgroundMode: 'transparent',
+          mosaicApplied: visibleSource !== imageSource,
         });
         applyMask(context, width, height, seconds, frameOptions, imageSource);
         targetContext.drawImage(workCanvas, 0, 0);
@@ -178,6 +188,16 @@
           options.setStatus('端末の作業メモリを確保できないため、部分モーションの重ね描画を省略しました。出力サイズを下げるか、画像全体へ切り替えてください。');
         }
       }
+    }
+
+    // 選択範囲モザイク用に、マスクCanvasと更新番号を読み取り専用で渡す。
+    function mosaicMaskInfo() {
+      if (!mask.hasSelection()) return null;
+      return {
+        canvas: mask.selectionCanvas(),
+        version: mask.version(),
+        feather: options.getFeather ? options.getFeather() : 4,
+      };
     }
 
     function pointFromEvent(event, brushCssPixels) {
@@ -225,7 +245,7 @@
       workContext = null;
     }
 
-    return Object.freeze({ drawFrame, pointFromEvent, release });
+    return Object.freeze({ drawFrame, pointFromEvent, mosaicMaskInfo, release });
   }
 
   globalScope.ImageMotionPartialRender = Object.freeze({ create });

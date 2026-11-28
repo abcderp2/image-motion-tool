@@ -14,6 +14,8 @@ https://abcderp2.github.io/image-motion-tool/
 - GIF、APNG、アニメーションWebPの保存に対応
 - PNG、JPEG、WebPの静止画像保存に対応
 - 画像全体または指で塗った範囲だけを動かせる
+- 画像全体または選んだ範囲へモザイクを掛けられる（ブロック8/16/32px、強度0〜100%）
+- モザイクを掛けた画像にも、全体・部分の動きをそのまま付けられる
 - 部分モーションでは元画像を静止したまま残し、選択部分を上へ重ねて動かす
 - 280px程度の狭い画面からPCまでレスポンシブ表示
 - スマートフォン、タブレット、PCの指、ペン、マウス、キーボード操作に対応
@@ -34,6 +36,18 @@ https://abcderp2.github.io/image-motion-tool/
 6. 保存後の別タブ表示で生成物を確認します。
 
 エントリースマートフォンやエントリータブレットでは、まず360px、3秒、10fpsから試してください。処理が重い場合は256px、8fpsへ下げてください。
+
+## モザイク
+
+「モザイク」欄で適用範囲、ブロックサイズ、強度を選びます。画像・設定の送信は行わず、端末内のCanvas画素処理だけで完結します。
+
+- 適用範囲: かけない、画像全体、選んだ範囲
+- ブロック: 8px 細かい、16px 標準、32px 強い
+- モザイク強度: 0〜100%。100%で完全なブロック平均、0%で元画像
+
+「選んだ範囲」は部分モーションのブラシで塗った範囲へモザイクを掛けます。範囲の塗り方、境界のなじませ方は部分モーションと同じ操作です。モザイク結果は元画像を変更せずに別Canvasへ作るため、モザイク適用後も全体モーション・部分モーションの両方を付けられます。プレビュー、書き出し（GIF、APNG、アニメーションWebP、静止画像）へ同じモザイクが反映されます。
+
+モザイクの作業Canvasは部分モーションと同じ上限（長辺1024px、合計786432画素、低メモリ端末は長辺640px）を使います。モザイク設定はlocalStorageと設定JSONへ保存しますが、モザイク結果の画素や選択マスクは保存しません。
 
 ## 部分モーション
 
@@ -124,6 +138,7 @@ Node.jsだけで実行できます。
 ```bash
 node --check app-core.js
 node --check motion-model.js
+node --check mosaic.js
 node --check gif-retimer.js
 node --check apng-encoder.js
 node --check webp-encoder.js
@@ -139,6 +154,7 @@ node --check gif-worker.js
 node --check sw.js
 node scripts/test_app_core.mjs
 node scripts/test_motion_model.mjs
+node scripts/test_mosaic.mjs
 node scripts/test_partial_motion.mjs
 node --max-old-space-size=64 scripts/test_gif_encoder.mjs
 node scripts/test_gif_retimer.mjs
@@ -157,7 +173,8 @@ GitHub ActionsではPull Requestとmain更新時に同じ検査を実行しま�
 - index.html 画面と基本説明
 - app.css レスポンシブ表示とアクセシビリティ
 - app-core.js 設定、入力検査、処理量の上限
-- motion-model.js 動き、描画位置、部分選択座標、マスク寸法の計算
+- motion-model.js 動き、描画位置、部分選択座標、マスク寸法、モザイクのブロック換算
+- mosaic.js モザイクのブロック平均、選択範囲の切り抜き、作業Canvas管理
 - app.js 状態、共通描画、別タブ表示
 - app-image.js 画像検査、読み込み、静止画像保存
 - app-export.js GIF、APNG、アニメーションWebP、GIF速度変更
@@ -174,6 +191,7 @@ GitHub ActionsではPull Requestとmain更新時に同じ検査を実行しま�
 - SECURITY.md セキュリティ方針
 - MAINTENANCE.md 保守、確認、公開、切り戻し手順
 - PARTIAL_MOTION.md 部分モーション固有の設計、確認、制約
+- MOSAIC.md モザイク固有の設計、上限、確認、切り戻し
 
 ## ライセンス
 

@@ -53,6 +53,9 @@
     offsetX: 0,
     offsetY: 0,
     flipped: false,
+    mosaicMode: 'off',
+    mosaicBlock: 16,
+    mosaicStrength: 50,
   });
 
   const RATIO_MAP = Object.freeze({
@@ -86,6 +89,8 @@
     const gifQualities = new Set(['fast', 'balanced', 'high']);
     const animationFormats = new Set(['gif', 'apng', 'webp']);
     const stillFormats = new Set(['png', 'jpeg', 'webp']);
+    const mosaicModes = new Set(['off', 'full', 'selection']);
+    const mosaicBlocks = new Set([8, 16, 32]);
 
     result.settingsVersion = SETTINGS_VERSION;
     result.preset = presets.has(source.preset) ? source.preset : DEFAULTS.preset;
@@ -115,6 +120,15 @@
     result.offsetX = clamp(finiteNumber(source.offsetX, 0), -240, 240);
     result.offsetY = clamp(finiteNumber(source.offsetY, 0), -240, 240);
     result.flipped = Boolean(source.flipped);
+    result.mosaicMode = mosaicModes.has(source.mosaicMode) ? source.mosaicMode : DEFAULTS.mosaicMode;
+    result.mosaicBlock = mosaicBlocks.has(Number(source.mosaicBlock))
+      ? Number(source.mosaicBlock)
+      : DEFAULTS.mosaicBlock;
+    result.mosaicStrength = clamp(
+      Math.round(finiteNumber(source.mosaicStrength, DEFAULTS.mosaicStrength)),
+      0,
+      100,
+    );
     return result;
   }
 

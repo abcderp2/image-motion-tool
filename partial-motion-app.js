@@ -74,7 +74,7 @@
     const help = document.createElement('p');
     help.id = 'partialMotionHelp';
     help.className = 'help-text';
-    help.textContent = '選んだ範囲では、元画像を静止したまま残し、その上に塗った部分を重ねて動かします。大きく動かすと二重に見えるため、まず移動量18px以下、回転量8度以下から調整してください。';
+    help.textContent = '選んだ範囲では、元画像を静止したまま残し、その上に塗った部分を重ねて動かします。大きく動かすと二重に見えるため、まず移動量18px以下、回転量8度以下から調整してください。モザイクの適用範囲を「選んだ範囲」にすると、この範囲へモザイクを掛けられます。';
     const status = document.createElement('p');
     status.id = 'partialMotionState';
     status.className = 'help-text';
@@ -128,6 +128,8 @@
       getEditing: () => state.editing,
       getSuspended: () => state.suspended,
       getCursor: () => state.cursor,
+      getFeather: () => state.feather,
+      getMosaicSource: deps.getMosaicSource,
       getPreviewCanvas: () => deps.elements.canvas,
       getPreviewContext: () => deps.previewContext,
       setStatus: deps.setStatus,
@@ -345,16 +347,29 @@
       ui.redo.disabled = unavailable || !mask.canRedo();
       ui.clear.disabled = unavailable || !mask.hasSelection();
 
+      const mosaicMode = deps.getSettings().mosaicMode;
+      const mosaicSelected = mosaicMode === 'selection';
       if (state.target === 'full') ui.status.textContent = '現在は画像全体を動かします。';
       else if (state.editing) ui.status.textContent = '範囲編集中です。ページ移動や再読み込みをすると範囲は消えます。';
-      else if (mask.hasSelection()) ui.status.textContent = '選択範囲を元画像の上に重ね描画します。';
-      else ui.status.textContent = '範囲が空です。範囲を塗るボタンから画像上を塗ってください。';
+      else if (mask.hasSelection()) {
+        ui.status.textContent = mosaicSelected
+          ? '選択範囲をモザイク化して重ね描画します。モザイクは動きにも追従します。'
+          : '選択範囲を元画像の上に重ね描画します。';
+      } else if (mosaicSelected) {
+        ui.status.textContent = 'モザイクを掛ける範囲が空です。範囲を塗るボタンから画像上を塗ってください。';
+      } else ui.status.textContent = '範囲が空です。範囲を塗るボタンから画像上を塗ってください。';
 
       if (deps.elements.openPreviewButton) {
-        deps.elements.openPreviewButton.disabled = state.exporting || !image || state.target === 'partial';
+        const selectionMosaic = deps.getSettings().mosaicMode === 'selection';
+        deps.elements.openPreviewButton.disabled = state.exporting
+          || !image
+          || state.target === 'partial'
+          || selectionMosaic;
         deps.elements.openPreviewButton.title = state.target === 'partial'
           ? '部分モーションは画面内プレビューまたは保存後の別タブ表示で確認してください。'
-          : '';
+          : selectionMosaic
+            ? '選択範囲モザイクは画面内プレビューまたは保存後の別タブ表示で確認してください。'
+            : '';
       }
     }
 
@@ -393,6 +408,7 @@
 
     return Object.freeze({
       drawFrame: render.drawFrame,
+      mosaicMaskInfo: render.mosaicMaskInfo,
       beginStroke,
       continueStroke,
       finishStroke,

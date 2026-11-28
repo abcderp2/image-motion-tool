@@ -173,4 +173,24 @@ assert.ok(lowMemoryMask.width * lowMemoryMask.height <= 786432);
 const smallMask = motionModel.maskDimensions(320, 240, 1024, 786432);
 assert.deepEqual(smallMask, { width: 320, height: 240, scale: 1 });
 
+// モザイクのブロック換算は表示基準360pxを保つ。
+assert.equal(motionModel.mosaicBlockPixels(360, 8), 8);
+assert.equal(motionModel.mosaicBlockPixels(360, 16), 16);
+assert.equal(motionModel.mosaicBlockPixels(360, 32), 32);
+assert.equal(motionModel.mosaicBlockPixels(720, 16), 32);
+assert.equal(motionModel.mosaicBlockPixels(180, 16), 8);
+assert.ok(motionModel.mosaicBlockPixels(12, 8) >= 2);
+assert.equal(motionModel.mosaicBlockPixels(360, 24), 16);
+assert.equal(motionModel.mosaicBlockPixels(360, '16'), 16);
+assert.equal(motionModel.mosaicBlockPixels(360, Number.NaN), 16);
+assert.deepEqual([...motionModel.MOSAIC_BLOCK_SIZES], [8, 16, 32]);
+
+// 強度は0から1へ正規化し、範囲外を丸める。
+assert.equal(motionModel.mosaicStrengthFactor(0), 0);
+assert.equal(motionModel.mosaicStrengthFactor(100), 1);
+assert.equal(motionModel.mosaicStrengthFactor(50), 0.5);
+assert.equal(motionModel.mosaicStrengthFactor(-10), 0);
+assert.equal(motionModel.mosaicStrengthFactor(250), 1);
+assert.equal(motionModel.mosaicStrengthFactor('75'), 0.75);
+
 console.log('motion model tests passed');
